@@ -13,9 +13,14 @@ def read_skill() -> str:
     return resources.files(__package__).joinpath("SKILL.md").read_text(encoding="utf-8")
 
 
-def build_init_sql() -> str:
-    return (
+def build_init_sql(*, with_secret: bool) -> str:
+    secret = (
         f"CREATE SECRET (TYPE gcs, KEY_ID getenv('{KEY_ID_VAR}'), SECRET getenv('{SECRET_VAR}'));\n"
+        if with_secret
+        else ""
+    )
+    return (
+        f"{secret}"
         f"ATTACH '{CATALOG_URI}' AS {DEFAULT_ALIAS} (READ_ONLY);\n"
         f"USE {DEFAULT_ALIAS};\n"
     )
@@ -41,10 +46,11 @@ def main() -> None:
         sys.stdout.write(read_skill())
         return
 
-    missing =[v for v in (KEY_ID_VAR, SECRET_VAR) if not os.environ.get(v)]
-    if missing:
+    # Keys are optional, but half a pair is a setup mistake.
+    missing = [v for v in (KEY_ID_VAR, SECRET_VAR) if not os.environ.get(v)]
+    if len(missing) == 1:
         print(
-            f"Error: {', '.join(missing)} not set. "
+            f"Error: {missing[0]} not set. Set both variables, or neither. "
             "See the Credentials section of the README.",
             file=sys.stderr,
         )
@@ -76,6 +82,6 @@ def main() -> None:
     init_dir = Path.home() / ".cache" / "stmsn-query"
     init_dir.mkdir(parents=True, exist_ok=True)
     init_path = init_dir / "init.sql"
-    init_path.write_text(build_init_sql())
+    init_path.write_text(build_init_sql(with_secret=not missing))
 
     launch([duckdb_bin, "-init", str(init_path), *sys.argv[1:]])

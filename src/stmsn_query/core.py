@@ -13,15 +13,16 @@ def _sq(s: str) -> str:
 
 def _read_creds(
     key_id: str | None = None, secret: str | None = None
-) -> tuple[str, str]:
+) -> tuple[str, str] | None:
+    """Resolve the HMAC pair, or None to connect anonymously.
+
+    The buckets are publicly readable, so having neither value is fine. Having
+    only one is a setup mistake worth surfacing.
+    """
     key_id = key_id or os.environ.get(KEY_ID_VAR)
     secret = secret or os.environ.get(SECRET_VAR)
     if not key_id and not secret:
-        raise RuntimeError(
-            f"{KEY_ID_VAR} and {SECRET_VAR} are not set and no credentials "
-            "were passed to connect(). "
-            "See the Credentials section of the README."
-        )
+        return None
     if not key_id:
         raise RuntimeError(
             f"{KEY_ID_VAR} is not set and no key_id was passed to connect(). "
@@ -47,12 +48,13 @@ def connect(
     *,
     alias: str = DEFAULT_ALIAS,
 ) -> duckdb.DuckDBPyConnection:
-    key_id, secret = _read_creds(key_id, secret)
+    creds = _read_creds(key_id, secret)
     con = duckdb.connect()
     con.execute("INSTALL httpfs; LOAD httpfs;")
     con.execute("INSTALL ducklake; LOAD ducklake;")
     con.execute("INSTALL spatial; LOAD spatial;")
-    con.execute(build_secret_sql(key_id, secret))
+    if creds:
+        con.execute(build_secret_sql(*creds))
     con.execute(f"ATTACH '{CATALOG_URI}' AS {alias} (READ_ONLY);")
     con.execute(f"USE {alias};")
     return con

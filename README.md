@@ -23,13 +23,17 @@ uvx --from git+https://github.com/bnoffke/stmsn-query stmsn-query -c "SHOW TABLE
 
 ## Credentials
 
-Access requires GCS HMAC keys with the reader role (`storage.objectViewer` on the
-`stmsn-meta` and `stmsn-lake` buckets). Keys are issued by the maintainer —
-reach out and you'll be given two values: a **key ID** (starts with `GOOG1E`)
-and a **secret**. Store both when you receive them; the secret cannot be
-retrieved again.
+**You don't need any.** The buckets behind the catalog are publicly readable, so
+with no credentials set, `stmsn-query` and `connect()` connect anonymously.
 
-Set them as environment variables.
+If you were issued keys in the past, **unset `STMSN_GCS_KEY_ID` and
+`STMSN_GCS_SECRET`**. When they are set they are used, and a retired key is
+rejected even though the data is public.
+
+### Using keys (optional)
+
+GCS HMAC keys still work if you have them: a **key ID** (starts with `GOOG1E`)
+and a **secret**. Set both or neither; having only one is an error.
 
 **macOS / Linux / WSL** — add to your shell profile (`~/.bashrc`, `~/.zshrc`, etc.):
 
@@ -86,7 +90,7 @@ stmsn-query -c "SELECT * FROM silver.fact_parcels LIMIT 10;" -json
 ### Web UI
 
 The DuckDB CLI's `-ui` flag passes straight through, launching the local web UI
-with the catalog already attached and credentials already in place. The
+with the catalog already attached. The
 interactive shell stays usable in the terminal alongside it.
 
 ```bash
@@ -149,7 +153,7 @@ goes to DuckDB.
 ```python
 from stmsn_query import connect
 
-con = connect()  # reads STMSN_GCS_KEY_ID / STMSN_GCS_SECRET from the environment
+con = connect()
 
 # Pandas
 df = con.sql("SELECT * FROM silver.fact_parcels LIMIT 100").df()
@@ -159,15 +163,14 @@ import polars as pl
 df = pl.from_arrow(con.sql("SELECT * FROM silver.fact_parcels").arrow())
 ```
 
-Credentials can also be passed explicitly, which takes precedence over the env
-vars. Either argument may be omitted to fall back to its env var individually:
+If you use keys, they can also be passed explicitly, which takes precedence over
+the env vars. Either argument may be omitted to fall back to its env var individually:
 
 ```python
 con = connect(key_id="GOOG1E...", secret="...")
 ```
 
-Streamlit pattern (reconnects once per session), pulling credentials from
-`st.secrets`:
+Streamlit pattern (reconnects once per session):
 
 ```python
 import streamlit as st
@@ -175,10 +178,7 @@ from stmsn_query import connect
 
 @st.cache_resource
 def get_con():
-    return connect(
-        key_id=st.secrets["STMSN_GCS_KEY_ID"],
-        secret=st.secrets["STMSN_GCS_SECRET"],
-    )
+    return connect()
 
 con = get_con()
 df = con.sql("SELECT * FROM silver.fact_parcels LIMIT 1000").df()

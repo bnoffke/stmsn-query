@@ -9,11 +9,12 @@ Read-only SQL over the stmsn lakehouse. A DuckLake catalog
 (`ducklake:gs://stmsn-meta/catalog/stmsn.ducklake`) is attached from GCS as the catalog `stmsn`; queries
 hit Parquet in `gs://stmsn-lake/` directly. No data is copied locally.
 
-## Prerequisite
+## Credentials
 
-`STMSN_GCS_KEY_ID` and `STMSN_GCS_SECRET` must already be in the environment. If they are not, the CLI
-exits 1 and `connect()` raises `RuntimeError`. Do not work around this in code — tell the user to get GCS
-HMAC reader keys from the maintainer and set both vars (see the README Credentials section).
+None needed: the data is public, and with no credentials set the connection is anonymous.
+`STMSN_GCS_KEY_ID` and `STMSN_GCS_SECRET` are optional, and used when both are set. Setting only one is an
+error. If queries fail with HTTP 403 while they are set, the key has probably been retired: tell the user to
+unset both.
 
 ## CLI
 
@@ -41,8 +42,8 @@ will hang a non-interactive caller.
 ```python
 from stmsn_query import connect
 
-con = connect()                                # reads the env vars
-con = connect(key_id=..., secret=...)          # explicit wins, per-argument
+con = connect()                                # anonymous, or the env vars if set
+con = connect(key_id=..., secret=...)          # optional; explicit wins, per-argument
 
 con.sql("SHOW TABLES").fetchall()              # discover before querying
 df = con.sql("SELECT * FROM <table> LIMIT 100").df()      # pandas
@@ -51,15 +52,12 @@ tbl = con.sql("SELECT * FROM <table>").arrow()            # arrow -> polars etc.
 
 `connect()` returns a plain `duckdb.DuckDBPyConnection`, so the whole DuckDB Python API applies.
 
-Streamlit — reconnect once per session, credentials from the platform's secret store:
+Streamlit — reconnect once per session:
 
 ```python
 @st.cache_resource
 def get_con():
-    return connect(
-        key_id=st.secrets["STMSN_GCS_KEY_ID"],
-        secret=st.secrets["STMSN_GCS_SECRET"],
-    )
+    return connect()
 ```
 
 ## Rules

@@ -7,28 +7,28 @@ from stmsn_query.core import CATALOG_URI, DEFAULT_ALIAS, KEY_ID_VAR, SECRET_VAR
 
 
 def test_build_init_sql_contains_env_var_names():
-    sql = build_init_sql()
+    sql = build_init_sql(with_secret=True)
     assert KEY_ID_VAR in sql
     assert SECRET_VAR in sql
 
 
 def test_build_init_sql_contains_catalog_uri():
-    sql = build_init_sql()
+    sql = build_init_sql(with_secret=True)
     assert CATALOG_URI in sql
 
 
 def test_build_init_sql_read_only():
-    sql = build_init_sql()
+    sql = build_init_sql(with_secret=True)
     assert "READ_ONLY" in sql
 
 
 def test_build_init_sql_uses_alias():
-    sql = build_init_sql()
+    sql = build_init_sql(with_secret=True)
     assert DEFAULT_ALIAS in sql
 
 
 def test_build_init_sql_uses_getenv():
-    sql = build_init_sql()
+    sql = build_init_sql(with_secret=True)
     assert "getenv(" in sql
     # No actual secret values should be present
     assert "GOOG1E" not in sql
@@ -64,12 +64,28 @@ def test_main_skill_works_without_credentials(monkeypatch, capsys, tmp_path):
     assert not (tmp_path / ".cache").exists()
 
 
-def test_main_missing_both_vars(monkeypatch):
+def test_build_init_sql_without_secret():
+    sql = build_init_sql(with_secret=False)
+    assert "SECRET" not in sql
+    assert sql.startswith(f"ATTACH '{CATALOG_URI}'")
+
+
+def test_main_without_credentials_connects_anonymously(monkeypatch, tmp_path):
     monkeypatch.delenv(KEY_ID_VAR, raising=False)
     monkeypatch.delenv(SECRET_VAR, raising=False)
-    with pytest.raises(SystemExit) as exc:
+    monkeypatch.setattr("sys.argv", ["stmsn-query"])
+    _no_venv_duckdb(monkeypatch, tmp_path)
+    init_file = tmp_path / ".cache" / "stmsn-query" / "init.sql"
+    init_file.parent.mkdir(parents=True)
+    init_file.write_text("CREATE SECRET stale;")  # left by an earlier keyed run
+
+    with patch("shutil.which", return_value="/fake/duckdb"), \
+         patch("stmsn_query.cli.launch") as launched, \
+         patch("stmsn_query.cli.Path.home", return_value=tmp_path):
         main()
-    assert exc.value.code != 0
+
+    launched.assert_called_once()
+    assert "SECRET" not in init_file.read_text()
 
 
 def test_main_missing_key_id(monkeypatch, capsys):

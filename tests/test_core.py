@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import pytest
 from stmsn_query.core import (
     CATALOG_URI,
@@ -37,14 +39,21 @@ def test_build_secret_sql_escapes_quotes():
     assert "KEY'ID" not in sql.split("KEY''ID")[0] + sql.split("KEY''ID")[-1]
 
 
-def test_connect_missing_both(monkeypatch):
+def test_read_creds_missing_both_is_anonymous(monkeypatch):
     monkeypatch.delenv(KEY_ID_VAR, raising=False)
     monkeypatch.delenv(SECRET_VAR, raising=False)
-    with pytest.raises(RuntimeError) as exc:
-        connect()
-    msg = str(exc.value)
-    assert KEY_ID_VAR in msg
-    assert SECRET_VAR in msg
+    assert _read_creds() is None
+
+
+@pytest.mark.parametrize("creds", [None, ("key", "secret")])
+def test_connect_creates_secret_only_with_credentials(monkeypatch, creds):
+    monkeypatch.delenv(KEY_ID_VAR, raising=False)
+    monkeypatch.delenv(SECRET_VAR, raising=False)
+    with patch("stmsn_query.core.duckdb.connect") as duck:
+        connect(*(creds or ()))
+    ran = [c.args[0] for c in duck.return_value.execute.call_args_list]
+    assert any("CREATE SECRET" in sql for sql in ran) is bool(creds)
+    assert any(CATALOG_URI in sql for sql in ran)
 
 
 def test_connect_missing_key_id(monkeypatch):
