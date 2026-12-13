@@ -13,8 +13,8 @@ hit Parquet in `gs://stmsn-lake/` directly. No data is copied locally.
 
 None needed: the data is public, and with no credentials set the connection is anonymous.
 `STMSN_GCS_KEY_ID` and `STMSN_GCS_SECRET` are optional, and used when both are set. Setting only one is an
-error. If queries fail with HTTP 403 while they are set, the key has probably been retired: tell the user to
-unset both.
+error. If connecting fails with "database does not exist" while they are set, the key has probably been retired:
+tell the user to unset both.
 
 ## CLI
 

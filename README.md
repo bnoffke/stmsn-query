@@ -28,7 +28,8 @@ with no credentials set, `stmsn-query` and `connect()` connect anonymously.
 
 If you were issued keys in the past, **unset `STMSN_GCS_KEY_ID` and
 `STMSN_GCS_SECRET`**. When they are set they are used, and a retired key is
-rejected even though the data is public.
+rejected even though the data is public. The error is misleading: it says the
+catalog `database does not exist`.
 
 ### Using keys (optional)
 
